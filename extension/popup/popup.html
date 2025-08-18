@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Screenshot Annotator</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="popup-container">
+    <!-- Header -->
+    <header class="popup-header">
+      <h1 class="popup-title">Screenshot Annotator</h1>
+      <div class="auth-status" id="authStatus">
+        <span class="status-text">Not logged in</span>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="popup-main">
+      <!-- Capture Section -->
+      <section class="capture-section">
+        <h2 class="section-title">Capture</h2>
+        <div class="capture-buttons">
+          <button class="capture-btn primary" id="captureVisible">
+            <span class="btn-icon">📷</span>
+            <span class="btn-text">Visible Area</span>
+          </button>
+          <button class="capture-btn" id="captureSelection">
+            <span class="btn-icon">✂️</span>
+            <span class="btn-text">Select Area</span>
+          </button>
+        </div>
+        <div class="keyboard-shortcut">
+          <small>Shortcut: <kbd>Ctrl+Shift+S</kbd></small>
+        </div>
+      </section>
+
+      <!-- Recent Screenshots -->
+      <section class="recent-section">
+        <h2 class="section-title">Recent Screenshots</h2>
+        <div class="recent-list" id="recentList">
+          <div class="recent-item loading">
+            <div class="loading-spinner"></div>
+            <span>Loading...</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Auth Section -->
+      <section class="auth-section" id="authSection">
+        <div class="auth-form" id="loginForm">
+          <h3>Sign In</h3>
+          <form id="loginFormElement">
+            <input type="email" id="loginEmail" placeholder="Email" required>
+            <input type="password" id="loginPassword" placeholder="Password" required>
+            <button type="submit" class="auth-btn">Sign In</button>
+          </form>
+          <p class="auth-toggle">
+            Don't have an account? <a href="#" id="showRegister">Sign up</a>
+          </p>
+        </div>
+
+        <div class="auth-form hidden" id="registerForm">
+          <h3>Create Account</h3>
+          <form id="registerFormElement">
+            <input type="text" id="registerName" placeholder="Full Name" required>
+            <input type="email" id="registerEmail" placeholder="Email" required>
+            <input type="password" id="registerPassword" placeholder="Password" required>
+            <button type="submit" class="auth-btn">Create Account</button>
+          </form>
+          <p class="auth-toggle">
+            Already have an account? <a href="#" id="showLogin">Sign in</a>
+          </p>
+        </div>
+
+        <div class="auth-success hidden" id="authSuccess">
+          <div class="user-info">
+            <span class="user-name" id="userName">John Doe</span>
+            <span class="user-email" id="userEmail">john@example.com</span>
+          </div>
+          <button class="auth-btn secondary" id="signOut">Sign Out</button>
+        </div>
+      </section>
+
+      <!-- Settings Section -->
+      <section class="settings-section">
+        <h2 class="section-title">Settings</h2>
+        <div class="setting-item">
+          <label class="setting-label">
+            <input type="checkbox" id="autoUpload" checked>
+            <span class="checkmark"></span>
+            Auto-upload screenshots
+          </label>
+        </div>
+        <div class="setting-item">
+          <label class="setting-label">
+            <input type="checkbox" id="copyToClipboard" checked>
+            <span class="checkmark"></span>
+            Copy share URL to clipboard
+          </label>
+        </div>
+        <div class="setting-item">
+          <label for="defaultFolder" class="setting-text-label">Default folder:</label>
+          <select id="defaultFolder" class="setting-select">
+            <option value="default">Default</option>
+            <option value="work">Work</option>
+            <option value="personal">Personal</option>
+          </select>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="popup-footer">
+      <div class="footer-links">
+        <a href="#" id="openDashboard" class="footer-link">Dashboard</a>
+        <a href="#" id="openHelp" class="footer-link">Help</a>
+      </div>
+      <div class="version">v1.0.0</div>
+    </footer>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div class="loading-overlay hidden" id="loadingOverlay">
+    <div class="loading-spinner"></div>
+    <span>Processing...</span>
+  </div>
+
+  <!-- Error Toast -->
+  <div class="toast error hidden" id="errorToast">
+    <span class="toast-icon">⚠️</span>
+    <span class="toast-message" id="errorMessage"></span>
+    <button class="toast-close" id="closeError">×</button>
+  </div>
+
+  <!-- Success Toast -->
+  <div class="toast success hidden" id="successToast">
+    <span class="toast-icon">✅</span>
+    <span class="toast-message" id="successMessage"></span>
+    <button class="toast-close" id="closeSuccess">×</button>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
