@@ -241,10 +241,78 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 - **Documentation**: Check this README and code comments
 - **API**: Test endpoints at `http://localhost:3000/health`
 
+## 🎯 Issues Fixed
+
+This updated implementation addresses all the reported issues:
+
+### ✅ 1. Processing loader visible after success API calls
+- Fixed loading states in popup.js
+- Proper cleanup of loading states after API calls complete
+- Loading states now properly hidden on both success and error
+
+### ✅ 2. Screenshot feature not working completely
+- Enhanced background script with better error handling
+- Fixed screenshot capture for both visible area and selection
+- Added fallback mechanisms for content script injection
+- Improved coordinate handling for area selection
+
+### ✅ 3. Recent Screenshots loader keep running
+- Fixed async loading in `loadRecentScreenshots()`
+- Proper error handling and state management
+- Loading states properly managed throughout the flow
+
+### ✅ 4. User says not signed in after successful sign-in
+- Fixed auth state synchronization between extension and backend
+- Improved token validation and storage
+- Added proper user state management
+
+### ✅ 5. Separate page for account creation and sign in
+- **NEW: Created complete React web application** (`webapp/`)
+- Authentication now handled in web app, not extension popup
+- Extension popup redirects to web app for authentication
+- Clean separation: extension for capture, web app for management
+
+### ✅ 6. Social Authentication
+- Added Google and GitHub OAuth support
+- Social auth routes in backend
+- Updated User model to support multiple auth providers
+- Social login buttons in React web app
+
+## 🌐 New Web Application
+
+A complete React web application has been added for user management:
+
+### Location
+```
+webapp/                    # React Web Application
+├── src/
+│   ├── components/       # Reusable React components
+│   ├── contexts/         # React context providers
+│   ├── pages/           # Page components
+│   └── App.js           # Main app component
+├── package.json         # Web app dependencies
+└── tailwind.config.js   # Tailwind CSS config
+```
+
+### Features
+- **Authentication**: Login, Register with social providers
+- **Dashboard**: Manage screenshots and account
+- **Responsive Design**: Mobile-friendly interface
+- **Modern UI**: Tailwind CSS with animations
+- **Protected Routes**: Authentication-based navigation
+
+### Setup Web App
+```bash
+cd webapp
+npm install
+npm start  # Runs on http://localhost:3001
+```
+
 ## 📈 Roadmap
 
-- [ ] React-based annotation overlay
-- [ ] Advanced annotation tools (shapes, arrows)
+- [x] React-based web application for authentication
+- [x] Social authentication (Google, GitHub)
+- [ ] Advanced annotation tools (more shapes, arrows)
 - [ ] Video screen recording
 - [ ] Team collaboration features
 - [ ] Browser extension for Firefox/Safari

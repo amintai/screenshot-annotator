@@ -27,6 +27,10 @@ const userSchema = new mongoose.Schema({
     type: String,
     default: null
   },
+  socialProviders: [{
+    type: String,
+    enum: ['google', 'github', 'facebook', 'twitter']
+  }],
   plan: {
     type: String,
     enum: ['free', 'pro', 'enterprise'],

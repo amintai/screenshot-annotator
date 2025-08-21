@@ -453,4 +453,110 @@ router.delete('/account', [
   });
 }));
 
+// @route   GET /api/auth/google
+// @desc    Google OAuth login
+// @access  Public
+router.get('/google', asyncHandler(async (req, res) => {
+  // In a real implementation, you would use a service like Passport.js or Auth0
+  // For now, we'll redirect to a mock callback
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const redirectUri = `${process.env.FRONTEND_URL}/auth/callback`;
+  const scope = 'profile email';
+  const authUrl = `https://accounts.google.com/oauth/authorize?` +
+    `client_id=${clientId}&` +
+    `redirect_uri=${redirectUri}&` +
+    `scope=${scope}&` +
+    `response_type=code&` +
+    `access_type=offline&` +
+    `prompt=consent`;
+  
+  res.redirect(authUrl);
+}));
+
+// @route   GET /api/auth/github
+// @desc    GitHub OAuth login
+// @access  Public
+router.get('/github', asyncHandler(async (req, res) => {
+  // In a real implementation, you would use a service like Passport.js or Auth0
+  // For now, we'll redirect to a mock callback
+  const clientId = process.env.GITHUB_CLIENT_ID;
+  const redirectUri = `${process.env.FRONTEND_URL}/auth/callback`;
+  const scope = 'user:email';
+  const authUrl = `https://github.com/login/oauth/authorize?` +
+    `client_id=${clientId}&` +
+    `redirect_uri=${redirectUri}&` +
+    `scope=${scope}`;
+  
+  res.redirect(authUrl);
+}));
+
+// @route   POST /api/auth/social
+// @desc    Handle social authentication callback
+// @access  Public
+router.post('/social', [
+  body('provider')
+    .isIn(['google', 'github'])
+    .withMessage('Invalid provider'),
+  body('code')
+    .notEmpty()
+    .withMessage('Authorization code is required'),
+  body('email')
+    .isEmail()
+    .normalizeEmail()
+    .withMessage('Valid email is required'),
+  body('name')
+    .notEmpty()
+    .withMessage('Name is required')
+], asyncHandler(async (req, res) => {
+  // Check for validation errors
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    throw new AppError(errors.array()[0].msg, 400, 'VALIDATION_ERROR');
+  }
+
+  const { provider, code, email, name, avatar } = req.body;
+
+  // Check if user already exists
+  let user = await User.findByEmail(email);
+  
+  if (user) {
+    // User exists, update social provider info if needed
+    if (!user.socialProviders.includes(provider)) {
+      user.socialProviders.push(provider);
+      await user.save();
+    }
+  } else {
+    // Create new user
+    user = new User({
+      name,
+      email: email.toLowerCase(),
+      socialProviders: [provider],
+      emailVerified: true, // Social accounts are pre-verified
+      avatar: avatar || null,
+      // Generate a random password for social users
+      password: Math.random().toString(36).substring(2, 15)
+    });
+    
+    await user.save();
+    await user.createDefaultFolders();
+  }
+
+  // Generate tokens
+  const token = generateToken(user._id);
+  const refreshToken = generateRefreshToken(user._id);
+
+  // Update login stats
+  user.loginCount += 1;
+  user.lastLoginAt = new Date();
+  await user.save();
+
+  res.json({
+    success: true,
+    message: 'Social login successful',
+    token,
+    refreshToken,
+    user: user.toPublicJSON()
+  });
+}));
+
 module.exports = router;

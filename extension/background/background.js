@@ -1,8 +1,26 @@
 // Background service worker for screenshot capture
 class ScreenshotCapture {
   constructor() {
+    this.settings = null;
     this.setupMessageListeners();
     this.setupContextMenus();
+    this.loadSettings();
+    
+    console.log('QuickShot extension initialized');
+  }
+  
+  async loadSettings() {
+    try {
+      const result = await chrome.storage.local.get(['settings']);
+      this.settings = result.settings || {
+        autoUpload: true,
+        copyToClipboard: true,
+        defaultFolder: 'default'
+      };
+      console.log('Settings loaded:', this.settings);
+    } catch (error) {
+      console.error('Failed to load settings:', error);
+    }
   }
 
   setupMessageListeners() {
@@ -79,28 +97,83 @@ class ScreenshotCapture {
     try {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
       
+      // Check if we can capture this tab
+      if (!tab || tab.url.startsWith('chrome://') || tab.url.startsWith('chrome-extension://') || tab.url.startsWith('moz-extension://')) {
+        sendResponse({ error: 'Cannot capture screenshots on browser pages. Please try on a regular website.' });
+        return;
+      }
+      
       const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, {
         format: 'png',
         quality: 100
       });
 
       // Inject annotation overlay
-      await chrome.scripting.executeScript({
-        target: { tabId: tab.id },
-        func: this.showAnnotationOverlay,
-        args: [dataUrl]
-      });
+      try {
+        await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          func: this.showAnnotationOverlay,
+          args: [dataUrl]
+        });
+      } catch (injectionError) {
+        console.warn('Could not inject annotation overlay:', injectionError);
+        
+        // Try content script fallback
+        try {
+          await chrome.tabs.sendMessage(tab.id, {
+            action: 'showAnnotationOverlay',
+            dataUrl: dataUrl
+          });
+        } catch (messageError) {
+          console.warn('Content script not available, trying alternative method');
+          
+          // Create a simple notification instead of opening new tab
+          if (chrome.notifications) {
+            chrome.notifications.create({
+              type: 'basic',
+              iconUrl: 'assets/icon48.png',
+              title: 'Screenshot Captured',
+              message: 'Screenshot captured successfully. Check your downloads or dashboard.'
+            });
+          }
+          
+          // Still try to upload if auto-upload is enabled
+          if (this.settings && this.settings.autoUpload) {
+            this.uploadScreenshot({ dataUrl, title: 'Quick Screenshot' }, () => {});
+          }
+        }
+      }
 
       sendResponse({ success: true, dataUrl });
     } catch (error) {
       console.error('Capture error:', error);
-      sendResponse({ error: error.message });
+      
+      let errorMessage = 'Failed to capture screenshot';
+      if (error.message.includes('Cannot access')) {
+        errorMessage = 'Cannot capture screenshots on this page. Try on a regular website.';
+      } else if (error.message.includes('permission')) {
+        errorMessage = 'Permission denied. Please reload the page and try again.';
+      }
+      
+      sendResponse({ error: errorMessage });
     }
   }
 
   async captureSelection(request, sendResponse) {
     try {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      
+      // Check if we can capture this tab
+      if (!tab || tab.url.startsWith('chrome://') || tab.url.startsWith('chrome-extension://') || tab.url.startsWith('moz-extension://')) {
+        sendResponse({ error: 'Cannot capture screenshots on browser pages. Please try on a regular website.' });
+        return;
+      }
+      
+      // Validate coordinates
+      if (!request.coordinates || request.coordinates.width < 1 || request.coordinates.height < 1) {
+        sendResponse({ error: 'Invalid selection coordinates' });
+        return;
+      }
       
       // First capture the full visible tab
       const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, {
@@ -109,45 +182,93 @@ class ScreenshotCapture {
       });
 
       // Then crop based on selection coordinates
-      if (request.coordinates) {
-        const croppedDataUrl = await this.cropImage(dataUrl, request.coordinates);
-        
+      const croppedDataUrl = await this.cropImage(dataUrl, request.coordinates);
+      
+      // Inject annotation overlay
+      try {
         await chrome.scripting.executeScript({
           target: { tabId: tab.id },
           func: this.showAnnotationOverlay,
           args: [croppedDataUrl]
         });
-
-        sendResponse({ success: true, dataUrl: croppedDataUrl });
-      } else {
-        sendResponse({ error: 'No selection coordinates provided' });
+      } catch (injectionError) {
+        console.warn('Could not inject annotation overlay:', injectionError);
+        
+        // Notify user that screenshot was captured
+        if (chrome.notifications) {
+          chrome.notifications.create({
+            type: 'basic',
+            iconUrl: 'assets/icon48.png',
+            title: 'Screenshot Captured',
+            message: 'Selected area captured successfully!'
+          });
+        }
+        
+        // Auto-upload if enabled
+        if (this.settings && this.settings.autoUpload) {
+          this.uploadScreenshot({ dataUrl: croppedDataUrl, title: 'Selected Area Screenshot' }, () => {});
+        }
       }
+
+      sendResponse({ success: true, dataUrl: croppedDataUrl });
     } catch (error) {
       console.error('Selection capture error:', error);
-      sendResponse({ error: error.message });
+      
+      let errorMessage = 'Failed to capture selected area';
+      if (error.message.includes('Cannot access')) {
+        errorMessage = 'Cannot capture screenshots on this page. Try on a regular website.';
+      }
+      
+      sendResponse({ error: errorMessage });
     }
   }
 
   async cropImage(dataUrl, coordinates) {
-    return new Promise((resolve) => {
-      const canvas = new OffscreenCanvas(coordinates.width, coordinates.height);
-      const ctx = canvas.getContext('2d');
-      
-      const img = new Image();
-      img.onload = () => {
-        ctx.drawImage(
-          img,
-          coordinates.x, coordinates.y, coordinates.width, coordinates.height,
-          0, 0, coordinates.width, coordinates.height
-        );
+    return new Promise((resolve, reject) => {
+      try {
+        // Ensure coordinates are valid
+        const x = Math.max(0, Math.floor(coordinates.x));
+        const y = Math.max(0, Math.floor(coordinates.y));
+        const width = Math.max(1, Math.floor(coordinates.width));
+        const height = Math.max(1, Math.floor(coordinates.height));
         
-        canvas.convertToBlob({ type: 'image/png' }).then(blob => {
-          const reader = new FileReader();
-          reader.onloadend = () => resolve(reader.result);
-          reader.readAsDataURL(blob);
-        });
-      };
-      img.src = dataUrl;
+        const canvas = new OffscreenCanvas(width, height);
+        const ctx = canvas.getContext('2d');
+        
+        const img = new Image();
+        img.onload = () => {
+          try {
+            // Ensure coordinates don't exceed image bounds
+            const maxWidth = Math.min(width, img.width - x);
+            const maxHeight = Math.min(height, img.height - y);
+            
+            if (maxWidth <= 0 || maxHeight <= 0) {
+              reject(new Error('Invalid crop coordinates'));
+              return;
+            }
+            
+            ctx.drawImage(
+              img,
+              x, y, maxWidth, maxHeight,
+              0, 0, maxWidth, maxHeight
+            );
+            
+            canvas.convertToBlob({ type: 'image/png' }).then(blob => {
+              const reader = new FileReader();
+              reader.onloadend = () => resolve(reader.result);
+              reader.onerror = () => reject(new Error('Failed to read cropped image'));
+              reader.readAsDataURL(blob);
+            }).catch(reject);
+          } catch (error) {
+            reject(error);
+          }
+        };
+        
+        img.onerror = () => reject(new Error('Failed to load image for cropping'));
+        img.src = dataUrl;
+      } catch (error) {
+        reject(error);
+      }
     });
   }
 
@@ -312,15 +433,43 @@ class ScreenshotCapture {
   }
 
   showAnnotationOverlay(dataUrl) {
-    // This will be enhanced when we create the React overlay
-    if (window.annotationOverlay) {
-      window.annotationOverlay.show(dataUrl);
-    } else {
-      // Fallback - inject the overlay if not already present
-      const event = new CustomEvent('showAnnotationOverlay', {
-        detail: { dataUrl }
-      });
-      document.dispatchEvent(event);
+    // Enhanced annotation overlay with better fallbacks
+    try {
+      if (window.annotationOverlay) {
+        window.annotationOverlay.show(dataUrl);
+      } else {
+        // Fallback - inject the overlay if not already present
+        const event = new CustomEvent('showAnnotationOverlay', {
+          detail: { dataUrl }
+        });
+        document.dispatchEvent(event);
+      }
+    } catch (error) {
+      console.error('Failed to show annotation overlay:', error);
+      
+      // Final fallback - create a simple download link
+      const link = document.createElement('a');
+      link.href = dataUrl;
+      link.download = `screenshot-${Date.now()}.png`;
+      link.style.position = 'fixed';
+      link.style.top = '20px';
+      link.style.right = '20px';
+      link.style.background = 'rgba(0, 0, 0, 0.8)';
+      link.style.color = 'white';
+      link.style.padding = '10px';
+      link.style.borderRadius = '5px';
+      link.style.textDecoration = 'none';
+      link.style.zIndex = '999999';
+      link.textContent = 'Download Screenshot';
+      
+      document.body.appendChild(link);
+      
+      // Auto-remove after 5 seconds
+      setTimeout(() => {
+        if (link.parentNode) {
+          link.parentNode.removeChild(link);
+        }
+      }, 5000);
     }
   }
 }

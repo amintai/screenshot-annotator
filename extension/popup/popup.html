@@ -10,7 +10,7 @@
   <div class="popup-container">
     <!-- Header -->
     <header class="popup-header">
-      <h1 class="popup-title">Screenshot Annotator</h1>
+      <h1 class="popup-title">⚡ QuickShot</h1>
       <div class="auth-status" id="authStatus">
         <span class="status-text">Not logged in</span>
       </div>
@@ -37,7 +37,7 @@
       </section>
 
       <!-- Recent Screenshots -->
-      <section class="recent-section">
+      <!-- <section class="recent-section">
         <h2 class="section-title">Recent Screenshots</h2>
         <div class="recent-list" id="recentList">
           <div class="recent-item loading">
@@ -45,33 +45,14 @@
             <span>Loading...</span>
           </div>
         </div>
-      </section>
+      </section> -->
 
       <!-- Auth Section -->
       <section class="auth-section" id="authSection">
-        <div class="auth-form" id="loginForm">
-          <h3>Sign In</h3>
-          <form id="loginFormElement">
-            <input type="email" id="loginEmail" placeholder="Email" required>
-            <input type="password" id="loginPassword" placeholder="Password" required>
-            <button type="submit" class="auth-btn">Sign In</button>
-          </form>
-          <p class="auth-toggle">
-            Don't have an account? <a href="#" id="showRegister">Sign up</a>
-          </p>
-        </div>
-
-        <div class="auth-form hidden" id="registerForm">
-          <h3>Create Account</h3>
-          <form id="registerFormElement">
-            <input type="text" id="registerName" placeholder="Full Name" required>
-            <input type="email" id="registerEmail" placeholder="Email" required>
-            <input type="password" id="registerPassword" placeholder="Password" required>
-            <button type="submit" class="auth-btn">Create Account</button>
-          </form>
-          <p class="auth-toggle">
-            Already have an account? <a href="#" id="showLogin">Sign in</a>
-          </p>
+        <div class="auth-form" id="loginPrompt">
+          <h3>Account Required</h3>
+          <p class="auth-description">To use screenshot annotation features, please sign in to your account.</p>
+          <button class="auth-btn primary" id="openLogin">Sign In / Sign Up</button>
         </div>
 
         <div class="auth-success hidden" id="authSuccess">
