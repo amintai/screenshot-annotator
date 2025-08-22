@@ -4,7 +4,7 @@ import './index.css'
 import { AuthProvider } from './context/AuthContext.tsx';
 
 createRoot(document.getElementById("root")!).render(
-    // <AuthProvider>
+    <AuthProvider>
         <App />
-    // </AuthProvider>
+    </AuthProvider>
 );

@@ -5,38 +5,55 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabaseClient";
+import { useAuthStore } from "@/store/useAuthStore";
 
 export const LoginPage = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const setUser = useAuthStore((state) => state.setUser);
+  const setLoading = useAuthStore((state) => state.setLoading);
+
+  const navigate = useNavigate();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
 
-    // TODO: Implement actual login logic with Supabase
-    console.log("Login:", { email, password });
 
-    // Simulate login delay
-    setTimeout(() => {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+
+
+    if (error) {
       setIsLoading(false);
-      // Redirect to dashboard on success
-    }, 1000);
+      return;
+    }
+
+    if (data.user) {
+      setUser({
+        id: data.user.id,
+        email: data.user.email,
+        name: data.user.user_metadata?.full_name,
+        avatar_url: data.user.user_metadata?.avatar_url,
+      });
+      setLoading(false);
+
+      navigate("/dashboard");
+    }
   };
 
-  const handleSocialLogin =  async (provider: "google" | "github") => {
-    // TODO: Implement social login with Supabase
-    console.log(`${provider} login`);
-
+  const handleSocialLogin = async (provider: "google" | "github") => {
     try {
-      const { error } = await supabase.auth.signInWithOAuth({
+      const { error, data } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
-          redirectTo: window.location.origin + "/dashboard", // 👈 where you want users to land
+          redirectTo: window.location.origin + "/dashboard",
         },
       });
 
